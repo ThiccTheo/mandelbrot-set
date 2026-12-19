@@ -32,6 +32,7 @@ const COLOR_PALETTE: [Color; 6] = [
     Color::BLUE,
     Color::PURPLE,
 ];
+const PALETTE_CYCLE: usize = 64;
 
 #[derive(Resource)]
 struct Canvas(Handle<Image>);
@@ -108,15 +109,16 @@ fn mandelbrot_function(z: DVec2, c: DVec2) -> DVec2 {
 }
 
 fn calculate_color(n: usize, iteration_cap: usize) -> Color {
-    let palette_pos = (COLOR_PALETTE.len() - 1) as f32 * n as f32 / iteration_cap as f32;
+    let palette_pos = (n % PALETTE_CYCLE) as f32 / PALETTE_CYCLE as f32 * COLOR_PALETTE.len() as f32;
     let (idx, fract) = (palette_pos.trunc() as usize, palette_pos.fract());
-    if idx == COLOR_PALETTE.len() - 1 {
+    let next = (idx + 1) % COLOR_PALETTE.len();
+    if n >= iteration_cap {
         Color::BLACK
     } else {
         Color::rgb(
-            f32::lerp(COLOR_PALETTE[idx].r(), COLOR_PALETTE[idx + 1].r(), fract),
-            f32::lerp(COLOR_PALETTE[idx].g(), COLOR_PALETTE[idx + 1].g(), fract),
-            f32::lerp(COLOR_PALETTE[idx].b(), COLOR_PALETTE[idx + 1].b(), fract),
+            f32::lerp(COLOR_PALETTE[idx].r(), COLOR_PALETTE[next].r(), fract),
+            f32::lerp(COLOR_PALETTE[idx].g(), COLOR_PALETTE[next].g(), fract),
+            f32::lerp(COLOR_PALETTE[idx].b(), COLOR_PALETTE[next].b(), fract),
         )
     }
 }
