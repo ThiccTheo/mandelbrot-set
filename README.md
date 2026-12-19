@@ -2,28 +2,32 @@
 
 **A real-time Mandelbrot set explorer in Rust that zooms 2⁴⁰× (about a trillion) before running out of precision.**
 
-![Four frames from one zoom into Seahorse Valley: the whole set, then rainbow seahorse spirals at 2^16, 2^32 and 2^40 times magnification](images/hero.png)
+![Four views: the whole set, rainbow seahorse-shaped spirals at 2^40 times magnification, a many-armed snowflake star at 2^33, and giant double spirals at 2^18](images/hero.png)
 
 Click to center, plus and minus to zoom, arrow keys to nudge. Every pixel is recomputed on the CPU in f64 across all cores, and Bevy shows the result as a 512 × 512 image.
 
 <table>
   <tr>
     <td><img src="images/demo.gif" height="240" alt="Zooming straight in from the whole set, through a five-armed star, snowflake branches and rainbow rings, to a tiny copy of the set"></td>
-    <td><img src="images/spiral.png" height="240" alt="A diagonal band of rainbow seahorse spirals between yellow and green regions, at 2^32 times magnification"></td>
-    <td><img src="images/deep.png" height="240" alt="Rainbow seahorse spirals still branching around a tiny dark center, at 2^40 times magnification"></td>
+    <td><img src="images/elephant.png" height="240" alt="A row of curling elephant trunks along the black edge of the set, at 512 times magnification"></td>
+    <td><img src="images/julia.png" height="240" alt="A diamond-shaped island of linked spirals glowing red on purple, at about 4 million times magnification"></td>
   </tr>
   <tr>
     <td>Straight down to a tiny copy of the whole set</td>
-    <td>2³² × into Seahorse Valley</td>
-    <td>2⁴⁰ ×: still seahorses, a trillion times in</td>
+    <td>512×: the trunks of Elephant Valley</td>
+    <td>4 million×: a Julia set shape hiding on the spike</td>
   </tr>
 </table>
 
 ## How it works
 
-**pixel → complex number c (f64) → iterate z ← z² + c until |z| > 2 → escape count → color → 512 × 512 image**
+**pixel → complex number c (f64) → iterate z ← z² + c until z escapes → smooth escape count → color → 512 × 512 image**
 
-Each pixel maps to a point on the complex plane: `c = center + (pixel − middle) × scale`, with y flipped because screen y points down. Starting from z = 0, it repeats z ← z² + c, written out as (x² − y², 2xy) + c, until z escapes past radius 2 or it hits the iteration cap. Points that never escape are in the set and drawn black. The rest are colored by how many steps they took to escape, cycling red → orange → yellow → green → blue → purple and back every 64 steps, so the colors look the same at any depth. All 262,144 pixels are computed in parallel with rayon, and only when the view actually changes.
+Each pixel maps to a point on the complex plane: `c = center + (pixel − middle) × scale`, with y flipped because screen y points down. Starting from z = 0, it repeats z ← z² + c, written out as (x² − y², 2xy) + c, until z escapes or it hits the iteration cap. Points that never escape are in the set and drawn black. The rest are colored by how many steps they took to escape, cycling red → orange → yellow → green → blue → purple and back every 64 steps, so the colors look the same at any depth.
+
+Whole step counts would color the image in hard-edged rings, so the count is made fractional: `n + 2 − log₂(|z|²) / 16`, based on how far z overshot the escape radius. Anything past radius 2 is already sure to escape, but the loop runs on to radius 256, where that estimate is accurate. It costs about 3 extra steps per pixel.
+
+All 262,144 pixels are computed in parallel with rayon, and only when the view actually changes.
 
 Each zoom step halves the scale. The iteration cap doubles every 10 zoom levels (up to 5,000), because points near the boundary take longer to escape the closer you look, and in places like Seahorse Valley that time grows about 1.5 to 2× every 10 levels:
 
@@ -64,7 +68,7 @@ It starts centered on the whole set. To find detail, click near the edge of the 
 
 - CPU only. Fast enough at 512 × 512 on a multi-core machine, but it doesn't scale to big windows.
 - The window is a fixed 512 × 512. On scaled displays (say 150%), Windows stretches it, so it looks a little soft.
-- The iteration cap depends only on zoom depth, not on where you are. Right next to tiny copies of the set, points escape so slowly that some still show as black: on the way into Seahorse Valley, about a third of the black at level 24 would escape with more iterations.
+- The iteration cap depends only on zoom depth, not on where you are. Right next to tiny copies of the set, points escape so slowly that some still show as black: in one spot I checked at level 24, about a third of the black would escape with more iterations.
 - Each pixel is one sample, so very busy boundaries look speckled.
 - Zoom stops at 2⁴⁰ (f64 limit, see above) and 2⁻³.
 - The prebuilt exe is Windows only; other platforms build from source.
@@ -85,8 +89,9 @@ The 2024 version worked in f32 and zoomed with the scroll wheel. Since then:
 
 - **f64 everywhere:** the view lives in its own f64 resource instead of Bevy's f32 camera, which was the real precision ceiling.
 - **Click to center,** zoom with + and −, reset with R, and numpad arrows work too.
-- **The iteration cap doubles every 10 zoom levels,** so deep zooms into Seahorse Valley no longer turn solid black.
+- **The iteration cap doubles every 10 zoom levels,** so deep zooms no longer turn solid black.
 - **The palette cycles every 64 steps** instead of stretching over the cap, so colors stay vivid at any depth.
+- **Smooth coloring** blends between steps, so there are no more rings.
 - **Starts centered on the set,** a little more zoomed in.
 
 Bug fixes:
@@ -98,7 +103,7 @@ Bug fixes:
 
 ## Credits
 
-Written by Theo Lee: the original in 2024, before AI coding tools, and the f64 upgrade, zoom keys, reset, click to center, iteration scaling and cycling palette later on. I then used Claude to fix the bugs above, tidy names, take the screenshots, and write these docs.
+Written by Theo Lee: the original in 2024, before AI coding tools, and the f64 upgrade, zoom keys, reset, click to center, iteration scaling, cycling palette and smooth coloring later on. I then used Claude to fix the bugs above, tidy names, take the screenshots, and write these docs.
 
 - [Bevy](https://bevyengine.org/) 0.13 by the Bevy contributors, MIT or Apache-2.0.
 - [rayon](https://github.com/rayon-rs/rayon) by the rayon contributors, MIT or Apache-2.0.
