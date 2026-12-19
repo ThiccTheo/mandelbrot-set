@@ -18,7 +18,7 @@ const ITERATIONS_PER_ZOOM_LEVEL: usize = 20;
 // past ~40 halvings the pixel spacing nears f64's precision and the image breaks into blocks
 const MIN_ZOOM_LEVEL: i32 = -3;
 const MAX_ZOOM_LEVEL: i32 = 40;
-const START_PIXELS_PER_UNIT: f64 = 100.;
+const START_PIXELS_PER_UNIT: f64 = 150.;
 const PAN_STEP_PIXELS: f64 = 100.;
 const COLOR_PALETTE: [Color; 6] = [
     Color::RED,
@@ -42,7 +42,7 @@ struct View {
 impl Default for View {
     fn default() -> Self {
         View {
-            center: DVec2::ZERO,
+            center: DVec2::new(-0.75, 0.),
             scale: 1. / START_PIXELS_PER_UNIT,
             zoom_level: 0,
         }
