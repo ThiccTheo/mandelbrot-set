@@ -1,3 +1,6 @@
+// release builds open just the window on Windows, not a console next to it
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use {
     bevy::{
         math::DVec2,
