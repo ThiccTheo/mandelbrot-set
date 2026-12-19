@@ -1,6 +1,5 @@
 use {
     bevy::{
-        diagnostic::FrameTimeDiagnosticsPlugin,
         math::DVec2,
         prelude::*,
         render::{
@@ -16,6 +15,9 @@ const WINDOW_WIDTH: usize = 512;
 const WINDOW_HEIGHT: usize = 512;
 const BASE_ITERATIONS: usize = 50;
 const ITERATIONS_PER_ZOOM_LEVEL: usize = 20;
+// past ~40 halvings the pixel spacing nears f64's precision and the image breaks into blocks
+const MIN_ZOOM_LEVEL: i32 = -3;
+const MAX_ZOOM_LEVEL: i32 = 40;
 const START_PIXELS_PER_UNIT: f64 = 100.;
 const PAN_STEP_PIXELS: f64 = 100.;
 const COLOR_PALETTE: [Color; 6] = [
@@ -49,19 +51,17 @@ impl Default for View {
 
 fn main() {
     App::new()
-        .add_plugins((
-            DefaultPlugins.set(WindowPlugin {
-                primary_window: Some(Window {
-                    resolution: WindowResolution::new(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32),
-                    title: String::from("Mandelbrot Set"),
-                    mode: WindowMode::Windowed,
-                    position: WindowPosition::Centered(MonitorSelection::Primary),
-                    ..default()
-                }),
+        .add_plugins((DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                resolution: WindowResolution::new(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32),
+                title: String::from("Mandelbrot Set"),
+                mode: WindowMode::Windowed,
+                position: WindowPosition::Centered(MonitorSelection::Primary),
+                resizable: false,
                 ..default()
             }),
-            FrameTimeDiagnosticsPlugin,
-        ))
+            ..default()
+        }),))
         .add_systems(Startup, setup)
         .add_systems(Update, (handle_input, render).chain())
         .run();
@@ -118,6 +118,10 @@ fn calculate_color(n: usize, max_iterations: usize) -> Color {
 }
 
 fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>) {
+    // nothing moved, so the last frame's image is still right
+    if !view.is_changed() {
+        return;
+    }
     let Some(img) = imgs.get_mut(canvas.0.clone_weak()) else {
         return;
     };
@@ -161,11 +165,15 @@ fn handle_input(mut view: ResMut<View>, keys: Res<ButtonInput<KeyCode>>) {
     if keys.just_pressed(KeyCode::ArrowRight) {
         view.center.x += pan_step;
     }
-    if keys.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd]) {
+    if keys.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd])
+        && view.zoom_level < MAX_ZOOM_LEVEL
+    {
         view.scale /= 2.;
         view.zoom_level += 1;
     }
-    if keys.any_just_pressed([KeyCode::Minus, KeyCode::NumpadSubtract]) {
+    if keys.any_just_pressed([KeyCode::Minus, KeyCode::NumpadSubtract])
+        && view.zoom_level > MIN_ZOOM_LEVEL
+    {
         view.scale *= 2.;
         view.zoom_level -= 1;
     }
