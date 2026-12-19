@@ -9,12 +9,12 @@ Click to center, plus and minus to zoom, arrow keys to nudge. Every pixel is rec
 <table>
   <tr>
     <td><img src="images/demo.gif" height="240" alt="Zooming straight in from the whole set, through a five-armed star, snowflake branches and rainbow rings, to a tiny copy of the set"></td>
-    <td><img src="images/elephant.png" height="240" alt="A row of curling elephant trunks along the black edge of the set, at 512 times magnification"></td>
+    <td><img src="images/elephant.png" height="240" alt="A whole elephant: a spiral body on the left and a long trunk curling up on the right, at about 900 times magnification"></td>
     <td><img src="images/julia.png" height="240" alt="A diamond-shaped island of linked spirals glowing red on purple, at about 4 million times magnification"></td>
   </tr>
   <tr>
     <td>Straight down to a tiny copy of the whole set</td>
-    <td>512×: the trunks of Elephant Valley</td>
+    <td>900×: one of the elephants in Elephant Valley</td>
     <td>4 million×: a Julia set shape hiding on the spike</td>
   </tr>
 </table>
