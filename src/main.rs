@@ -1,7 +1,7 @@
 use {
     bevy::{
-        diagnostic::{FrameTimeDiagnosticsPlugin, LogDiagnosticsPlugin},
-        input::mouse::MouseWheel,
+        diagnostic::FrameTimeDiagnosticsPlugin,
+        math::DVec2,
         prelude::*,
         render::{
             render_asset::RenderAssetUsages,
@@ -12,26 +12,45 @@ use {
     rayon::prelude::*,
 };
 
-const WIDTH: usize = 512;
-const HEIGHT: usize = 512;
-const MAX_ITERATIONS: usize = 50;
-const DEFAULT_ZOOM: f32 = 100.;
-const PALETTE: [Color; 7] = [
+const WINDOW_WIDTH: usize = 512;
+const WINDOW_HEIGHT: usize = 512;
+const BASE_ITERATIONS: usize = 50;
+const DEFAULT_ZOOM: f64 = 100.;
+const COLOR_PALETTE: [Color; 6] = [
     Color::RED,
     Color::ORANGE,
     Color::YELLOW,
     Color::GREEN,
     Color::BLUE,
     Color::PURPLE,
-    Color::BLACK,
 ];
+
+#[derive(Resource, Deref, DerefMut)]
+struct Visual(Handle<Image>);
+
+#[derive(Resource)]
+struct View {
+    center: DVec2,
+    scale: f64,
+    zoom_level: i32,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        View {
+            center: DVec2::ZERO,
+            scale: 1. / DEFAULT_ZOOM,
+            zoom_level: 0,
+        }
+    }
+}
 
 fn main() {
     App::new()
         .add_plugins((
             DefaultPlugins.set(WindowPlugin {
                 primary_window: Some(Window {
-                    resolution: WindowResolution::new(WIDTH as f32, HEIGHT as f32),
+                    resolution: WindowResolution::new(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32),
                     title: String::from("Mandelbrot Set"),
                     mode: WindowMode::Windowed,
                     position: WindowPosition::Centered(MonitorSelection::Primary),
@@ -39,138 +58,115 @@ fn main() {
                 }),
                 ..default()
             }),
-            FrameTimeDiagnosticsPlugin::default(),
-            LogDiagnosticsPlugin::default(),
+            FrameTimeDiagnosticsPlugin,
         ))
-        .add_systems(Startup, (spawn_cameras, spawn_visual))
-        .add_systems(
-            Update,
-            (move_camera, color_pixels_in_viewport).chain(),
-        )
+        .add_systems(Startup, init)
+        .add_systems(Update, (move_camera, color_pixels_in_viewport).chain())
         .run();
 }
 
-#[derive(Component)]
-pub struct VisualCamera;
-
-#[derive(Component)]
-pub struct CalculationsCamera;
-
-fn spawn_cameras(mut cmds: Commands) {
-    let mut calc_cam = Camera2dBundle::default();
-    calc_cam.projection.scale /= DEFAULT_ZOOM;
-    calc_cam.camera.is_active = false;
-    cmds.spawn((CalculationsCamera, calc_cam));
-    cmds.spawn((VisualCamera, Camera2dBundle::default()));
-}
-
-fn move_camera(
-    mut cam_qry: Query<(&mut Transform, &mut OrthographicProjection), With<CalculationsCamera>>,
-    mut scroll_wheel_evr: EventReader<MouseWheel>,
-    kb: Res<ButtonInput<KeyCode>>,
-) {
-    let (mut cam_xform, mut cam_projection) = cam_qry.single_mut();
-    if let Some(scroll_event) = scroll_wheel_evr.read().nth(0) {
-        if scroll_event.y > 0. {
-            cam_projection.scale /= 2.;
-        } else if scroll_event.y < 0. {
-            cam_projection.scale *= 2.;
-        }
-    }
-    let xlation_amt = cam_projection.scale * DEFAULT_ZOOM;
-
-    if kb.just_pressed(KeyCode::ArrowUp) {
-        cam_xform.translation.y += xlation_amt;
-    }
-    if kb.just_pressed(KeyCode::ArrowDown) {
-        cam_xform.translation.y -= xlation_amt;
-    }
-    if kb.just_pressed(KeyCode::ArrowLeft) {
-        cam_xform.translation.x -= xlation_amt;
-    }
-    if kb.just_pressed(KeyCode::ArrowRight) {
-        cam_xform.translation.x += xlation_amt;
-    }
-}
-
-#[derive(Resource, Deref, DerefMut)]
-struct Visual(Handle<Image>);
-
-fn spawn_visual(mut cmds: Commands, mut imgs: ResMut<Assets<Image>>) {
+fn init(mut cmds: Commands, mut imgs: ResMut<Assets<Image>>) {
     let img = Image::new_fill(
         Extent3d {
-            width: WIDTH as u32,
-            height: HEIGHT as u32,
+            width: WINDOW_WIDTH as u32,
+            height: WINDOW_HEIGHT as u32,
             ..default()
         },
         TextureDimension::D2,
-        &PALETTE[0].as_rgba_u8(),
+        &COLOR_PALETTE[0].as_rgba_u8(),
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
     );
     let img_handle = imgs.add(img);
     cmds.insert_resource(Visual(img_handle.clone()));
+    cmds.init_resource::<View>();
     cmds.spawn(SpriteBundle {
         texture: img_handle.clone_weak(),
         ..default()
     });
+    cmds.spawn(Camera2dBundle::default());
 }
 
 /*
 f : C  -> C
     z |-> z^2 + c
 */
-fn mandelbrot_function(z: Vec2, c: Vec2) -> Vec2 {
+fn mandelbrot_function(z: DVec2, c: DVec2) -> DVec2 {
     /*
-    z^2 = (a + bi)^2
-        = (a + bi)(a + bi)
-        = a^2 + 2abi - b^2
-        = (a^2 - b^2) + 2abi <=> <x^2 - y^2, 2xy>
+    z^2 = (a + i*b)^2
+        = (a + i*b)(a + i*b)
+        = a^2 + i*2*a*b - b^2
+        = (a^2 - b^2) + i*2*a*b <=> <x^2 - y^2, 2*x*y>
     */
-    Vec2::new(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + c
+    DVec2::new(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + c
 }
 
-fn calculate_color(n: usize) -> Color {
-    let idx_with_fract = (PALETTE.len() - 1) as f32 * n as f32 / MAX_ITERATIONS as f32;
+fn calculate_color(n: usize, max_iterations: usize) -> Color {
+    let idx_with_fract = (COLOR_PALETTE.len() - 1) as f32 * n as f32 / max_iterations as f32;
     let (idx, fract) = (idx_with_fract.trunc() as usize, idx_with_fract.fract());
-    if idx == PALETTE.len() - 1 {
-        *PALETTE.last().unwrap()
+    if idx == COLOR_PALETTE.len() - 1 {
+        Color::BLACK
     } else {
         Color::rgb(
-            f32::lerp(PALETTE[idx].r(), PALETTE[idx + 1].r(), fract),
-            f32::lerp(PALETTE[idx].g(), PALETTE[idx + 1].g(), fract),
-            f32::lerp(PALETTE[idx].b(), PALETTE[idx + 1].b(), fract),
+            f32::lerp(COLOR_PALETTE[idx].r(), COLOR_PALETTE[idx + 1].r(), fract),
+            f32::lerp(COLOR_PALETTE[idx].g(), COLOR_PALETTE[idx + 1].g(), fract),
+            f32::lerp(COLOR_PALETTE[idx].b(), COLOR_PALETTE[idx + 1].b(), fract),
         )
     }
 }
 
-fn color_pixels_in_viewport(
-    cam_qry: Query<(&Camera, &GlobalTransform), With<CalculationsCamera>>,
-    mut imgs: ResMut<Assets<Image>>,
-    visual: Res<Visual>,
-) {
-    let (cam, cam_glob_xform) = cam_qry.single();
+fn color_pixels_in_viewport(view: Res<View>, mut imgs: ResMut<Assets<Image>>, visual: Res<Visual>) {
     let Some(img) = imgs.get_mut(visual.0.clone_weak()) else {
         return;
     };
+    let max_iterations = BASE_ITERATIONS + 20 * view.zoom_level.max(0) as usize;
     img.data.clear();
     img.data.par_extend(
-        (0..WIDTH * HEIGHT)
+        (0..WINDOW_WIDTH * WINDOW_HEIGHT)
             .into_par_iter()
-            .map(|i| (i % WIDTH, i / WIDTH))
+            .map(|i| (i % WINDOW_WIDTH, i / WINDOW_WIDTH))
             .map(|(x, y)| {
-                let c = cam
-                    .viewport_to_world_2d(cam_glob_xform, Vec2::new(x as f32, y as f32))
-                    .unwrap();
-                let mut z = Vec2::ZERO;
+                let c = DVec2::new(
+                    view.center.x + (x as f64 - WINDOW_WIDTH as f64 / 2.) * view.scale,
+                    view.center.y + (WINDOW_HEIGHT as f64 / 2. - y as f64) * view.scale,
+                );
+                let mut z = DVec2::ZERO;
                 let mut n = 0;
                 while {
                     n += 1;
                     z = mandelbrot_function(z, c);
-                    z.length() <= 2. && n <= MAX_ITERATIONS
+                    z.length_squared() <= 4. && n <= max_iterations
                 } {}
-                calculate_color(n - 1).as_rgba_u8()
+                calculate_color(n - 1, max_iterations).as_rgba_u8()
             })
             .flatten(),
     );
+}
+
+fn move_camera(mut view: ResMut<View>, kb: Res<ButtonInput<KeyCode>>) {
+    let xlation_amt = view.scale * DEFAULT_ZOOM;
+
+    if kb.just_pressed(KeyCode::ArrowUp) {
+        view.center.y += xlation_amt;
+    }
+    if kb.just_pressed(KeyCode::ArrowDown) {
+        view.center.y -= xlation_amt;
+    }
+    if kb.just_pressed(KeyCode::ArrowLeft) {
+        view.center.x -= xlation_amt;
+    }
+    if kb.just_pressed(KeyCode::ArrowRight) {
+        view.center.x += xlation_amt;
+    }
+    if kb.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd]) {
+        view.scale /= 2.;
+        view.zoom_level += 1;
+    }
+    if kb.any_just_pressed([KeyCode::Minus, KeyCode::NumpadSubtract]) {
+        view.scale *= 2.;
+        view.zoom_level -= 1;
+    }
+    if kb.just_pressed(KeyCode::KeyR) {
+        *view = View::default();
+    }
 }
