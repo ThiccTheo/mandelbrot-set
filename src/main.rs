@@ -51,7 +51,7 @@ impl Default for View {
 
 fn main() {
     App::new()
-        .add_plugins((DefaultPlugins.set(WindowPlugin {
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 resolution: WindowResolution::new(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32),
                 title: String::from("Mandelbrot Set"),
@@ -61,7 +61,7 @@ fn main() {
                 ..default()
             }),
             ..default()
-        }),))
+        }))
         .add_systems(Startup, setup)
         .add_systems(Update, (handle_input, render).chain())
         .run();
