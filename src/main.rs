@@ -15,7 +15,9 @@ use {
 const WINDOW_WIDTH: usize = 512;
 const WINDOW_HEIGHT: usize = 512;
 const BASE_ITERATIONS: usize = 50;
-const DEFAULT_ZOOM: f64 = 100.;
+const ITERATIONS_PER_ZOOM_LEVEL: usize = 20;
+const START_PIXELS_PER_UNIT: f64 = 100.;
+const PAN_STEP_PIXELS: f64 = 100.;
 const COLOR_PALETTE: [Color; 6] = [
     Color::RED,
     Color::ORANGE,
@@ -25,8 +27,8 @@ const COLOR_PALETTE: [Color; 6] = [
     Color::PURPLE,
 ];
 
-#[derive(Resource, Deref, DerefMut)]
-struct Visual(Handle<Image>);
+#[derive(Resource)]
+struct Canvas(Handle<Image>);
 
 #[derive(Resource)]
 struct View {
@@ -39,7 +41,7 @@ impl Default for View {
     fn default() -> Self {
         View {
             center: DVec2::ZERO,
-            scale: 1. / DEFAULT_ZOOM,
+            scale: 1. / START_PIXELS_PER_UNIT,
             zoom_level: 0,
         }
     }
@@ -60,12 +62,12 @@ fn main() {
             }),
             FrameTimeDiagnosticsPlugin,
         ))
-        .add_systems(Startup, init)
-        .add_systems(Update, (move_camera, color_pixels_in_viewport).chain())
+        .add_systems(Startup, setup)
+        .add_systems(Update, (handle_input, render).chain())
         .run();
 }
 
-fn init(mut cmds: Commands, mut imgs: ResMut<Assets<Image>>) {
+fn setup(mut cmds: Commands, mut imgs: ResMut<Assets<Image>>) {
     let img = Image::new_fill(
         Extent3d {
             width: WINDOW_WIDTH as u32,
@@ -78,7 +80,7 @@ fn init(mut cmds: Commands, mut imgs: ResMut<Assets<Image>>) {
         RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
     );
     let img_handle = imgs.add(img);
-    cmds.insert_resource(Visual(img_handle.clone()));
+    cmds.insert_resource(Canvas(img_handle.clone()));
     cmds.init_resource::<View>();
     cmds.spawn(SpriteBundle {
         texture: img_handle.clone_weak(),
@@ -102,8 +104,8 @@ fn mandelbrot_function(z: DVec2, c: DVec2) -> DVec2 {
 }
 
 fn calculate_color(n: usize, max_iterations: usize) -> Color {
-    let idx_with_fract = (COLOR_PALETTE.len() - 1) as f32 * n as f32 / max_iterations as f32;
-    let (idx, fract) = (idx_with_fract.trunc() as usize, idx_with_fract.fract());
+    let palette_pos = (COLOR_PALETTE.len() - 1) as f32 * n as f32 / max_iterations as f32;
+    let (idx, fract) = (palette_pos.trunc() as usize, palette_pos.fract());
     if idx == COLOR_PALETTE.len() - 1 {
         Color::BLACK
     } else {
@@ -115,11 +117,12 @@ fn calculate_color(n: usize, max_iterations: usize) -> Color {
     }
 }
 
-fn color_pixels_in_viewport(view: Res<View>, mut imgs: ResMut<Assets<Image>>, visual: Res<Visual>) {
-    let Some(img) = imgs.get_mut(visual.0.clone_weak()) else {
+fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>) {
+    let Some(img) = imgs.get_mut(canvas.0.clone_weak()) else {
         return;
     };
-    let max_iterations = BASE_ITERATIONS + 20 * view.zoom_level.max(0) as usize;
+    let max_iterations =
+        BASE_ITERATIONS + ITERATIONS_PER_ZOOM_LEVEL * view.zoom_level.max(0) as usize;
     img.data.clear();
     img.data.par_extend(
         (0..WINDOW_WIDTH * WINDOW_HEIGHT)
@@ -143,30 +146,30 @@ fn color_pixels_in_viewport(view: Res<View>, mut imgs: ResMut<Assets<Image>>, vi
     );
 }
 
-fn move_camera(mut view: ResMut<View>, kb: Res<ButtonInput<KeyCode>>) {
-    let xlation_amt = view.scale * DEFAULT_ZOOM;
+fn handle_input(mut view: ResMut<View>, keys: Res<ButtonInput<KeyCode>>) {
+    let pan_step = view.scale * PAN_STEP_PIXELS;
 
-    if kb.just_pressed(KeyCode::ArrowUp) {
-        view.center.y += xlation_amt;
+    if keys.just_pressed(KeyCode::ArrowUp) {
+        view.center.y += pan_step;
     }
-    if kb.just_pressed(KeyCode::ArrowDown) {
-        view.center.y -= xlation_amt;
+    if keys.just_pressed(KeyCode::ArrowDown) {
+        view.center.y -= pan_step;
     }
-    if kb.just_pressed(KeyCode::ArrowLeft) {
-        view.center.x -= xlation_amt;
+    if keys.just_pressed(KeyCode::ArrowLeft) {
+        view.center.x -= pan_step;
     }
-    if kb.just_pressed(KeyCode::ArrowRight) {
-        view.center.x += xlation_amt;
+    if keys.just_pressed(KeyCode::ArrowRight) {
+        view.center.x += pan_step;
     }
-    if kb.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd]) {
+    if keys.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd]) {
         view.scale /= 2.;
         view.zoom_level += 1;
     }
-    if kb.any_just_pressed([KeyCode::Minus, KeyCode::NumpadSubtract]) {
+    if keys.any_just_pressed([KeyCode::Minus, KeyCode::NumpadSubtract]) {
         view.scale *= 2.;
         view.zoom_level -= 1;
     }
-    if kb.just_pressed(KeyCode::KeyR) {
+    if keys.just_pressed(KeyCode::KeyR) {
         *view = View::default();
     }
 }
