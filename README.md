@@ -147,13 +147,12 @@ mandelbrot-set/
 ├── mandelbrot-set.exe    # Prebuilt Windows x64 release build
 ├── Cargo.toml            # Package manifest (Bevy 0.13, rayon)
 ├── Cargo.lock            # Locked dependency versions
-├── CHANGELOG.md          # Changes since the original 2024 version
 └── LICENSE               # MIT
 ```
 
 ## Credits
 
-Written by Theo Lee: the original 2024 version, made without AI coding tools, and later the f64 upgrade, zoom keys, reset, click to center, iteration scaling, cycling palette and smooth coloring. [Claude](https://claude.ai) was also used to fix the bugs listed in the [changelog](CHANGELOG.md), tidy names, build the prebuilt executable, capture the screenshots and write the documentation.
+Written by Theo Lee: the original 2024 version, made without AI coding tools, and later the f64 upgrade, zoom keys, reset, click to center, iteration scaling, cycling palette and smooth coloring. [Claude](https://claude.ai) was also used to fix bugs, tidy names, build the prebuilt executable, capture the screenshots and write the documentation.
 
 Built with:
 
