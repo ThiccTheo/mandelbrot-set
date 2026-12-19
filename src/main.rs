@@ -16,8 +16,9 @@ use {
 
 const WINDOW_WIDTH: usize = 512;
 const WINDOW_HEIGHT: usize = 512;
-const BASE_ITERATIONS: usize = 50;
-const ITERATIONS_PER_ZOOM_LEVEL: usize = 20;
+const BASE_ITERATIONS: usize = 200;
+const ZOOM_LEVELS_PER_DOUBLING: f64 = 10.;
+const MAX_ITERATIONS: usize = 5000;
 // past ~40 halvings the pixel spacing nears f64's precision and the image breaks into blocks
 const MIN_ZOOM_LEVEL: i32 = -3;
 const MAX_ZOOM_LEVEL: i32 = 40;
@@ -128,8 +129,7 @@ fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>)
     let Some(img) = imgs.get_mut(canvas.0.clone_weak()) else {
         return;
     };
-    let max_iterations =
-        BASE_ITERATIONS + ITERATIONS_PER_ZOOM_LEVEL * view.zoom_level.max(0) as usize;
+    let max_iterations = ((BASE_ITERATIONS as f64 * 2f64.powf(view.zoom_level.max(0) as f64 / ZOOM_LEVELS_PER_DOUBLING)) as usize).min(MAX_ITERATIONS);
     img.data.clear();
     img.data.par_extend(
         (0..WINDOW_WIDTH * WINDOW_HEIGHT)
@@ -153,19 +153,36 @@ fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>)
     );
 }
 
-fn handle_input(mut view: ResMut<View>, keys: Res<ButtonInput<KeyCode>>) {
+fn handle_input(
+    mut view: ResMut<View>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    windows: Query<&Window>,
+) {
     let pan_step = view.scale * PAN_STEP_PIXELS;
 
-    if keys.just_pressed(KeyCode::ArrowUp) {
+    if mouse.just_pressed(MouseButton::Left) {
+        if let Some(cursor) = windows
+            .get_single()
+            .ok()
+            .and_then(|window| window.cursor_position())
+            .map(DVec2::from)
+        {
+            view.center.x += (cursor.x - WINDOW_WIDTH as f64 / 2.) * view.scale;
+            view.center.y += (WINDOW_HEIGHT as f64 / 2. - cursor.y) * view.scale;
+        }
+    }
+
+    if keys.any_just_pressed([KeyCode::ArrowUp, KeyCode::Numpad8]) {
         view.center.y += pan_step;
     }
-    if keys.just_pressed(KeyCode::ArrowDown) {
+    if keys.any_just_pressed([KeyCode::ArrowDown, KeyCode::Numpad2]) {
         view.center.y -= pan_step;
     }
-    if keys.just_pressed(KeyCode::ArrowLeft) {
+    if keys.any_just_pressed([KeyCode::ArrowLeft, KeyCode::Numpad4]) {
         view.center.x -= pan_step;
     }
-    if keys.just_pressed(KeyCode::ArrowRight) {
+    if keys.any_just_pressed([KeyCode::ArrowRight, KeyCode::Numpad6]) {
         view.center.x += pan_step;
     }
     if keys.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd])
