@@ -16,9 +16,9 @@ use {
 
 const WINDOW_WIDTH: usize = 512;
 const WINDOW_HEIGHT: usize = 512;
-const BASE_ITERATIONS: usize = 200;
+const BASE_ITERATION_CAP: usize = 200;
 const ZOOM_LEVELS_PER_DOUBLING: f64 = 10.;
-const MAX_ITERATIONS: usize = 5000;
+const ITERATION_CAP_LIMIT: usize = 5000;
 // past ~40 halvings the pixel spacing nears f64's precision and the image breaks into blocks
 const MIN_ZOOM_LEVEL: i32 = -3;
 const MAX_ZOOM_LEVEL: i32 = 40;
@@ -107,8 +107,8 @@ fn mandelbrot_function(z: DVec2, c: DVec2) -> DVec2 {
     DVec2::new(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + c
 }
 
-fn calculate_color(n: usize, max_iterations: usize) -> Color {
-    let palette_pos = (COLOR_PALETTE.len() - 1) as f32 * n as f32 / max_iterations as f32;
+fn calculate_color(n: usize, iteration_cap: usize) -> Color {
+    let palette_pos = (COLOR_PALETTE.len() - 1) as f32 * n as f32 / iteration_cap as f32;
     let (idx, fract) = (palette_pos.trunc() as usize, palette_pos.fract());
     if idx == COLOR_PALETTE.len() - 1 {
         Color::BLACK
@@ -129,7 +129,10 @@ fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>)
     let Some(img) = imgs.get_mut(canvas.0.clone_weak()) else {
         return;
     };
-    let max_iterations = ((BASE_ITERATIONS as f64 * 2f64.powf(view.zoom_level.max(0) as f64 / ZOOM_LEVELS_PER_DOUBLING)) as usize).min(MAX_ITERATIONS);
+    let iteration_cap = ((BASE_ITERATION_CAP as f64
+        * 2f64.powf(view.zoom_level.max(0) as f64 / ZOOM_LEVELS_PER_DOUBLING))
+        as usize)
+        .min(ITERATION_CAP_LIMIT);
     img.data.clear();
     img.data.par_extend(
         (0..WINDOW_WIDTH * WINDOW_HEIGHT)
@@ -145,9 +148,9 @@ fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>)
                 while {
                     n += 1;
                     z = mandelbrot_function(z, c);
-                    z.length_squared() <= 4. && n <= max_iterations
+                    z.length_squared() <= 4. && n <= iteration_cap
                 } {}
-                calculate_color(n - 1, max_iterations).as_rgba_u8()
+                calculate_color(n - 1, iteration_cap).as_rgba_u8()
             })
             .flatten(),
     );
