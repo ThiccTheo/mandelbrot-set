@@ -8,13 +8,13 @@ Click to center, plus and minus to zoom, arrow keys to nudge. Every pixel is rec
 
 <table>
   <tr>
-    <td><img src="images/demo.gif" height="240" alt="Zooming from the whole set down 40 levels into the middle of Seahorse Valley"></td>
+    <td><img src="images/demo.gif" height="240" alt="Zooming straight in from the whole set, through a five-armed star, snowflake branches and rainbow rings, to a tiny copy of the set"></td>
     <td><img src="images/spiral.png" height="240" alt="A diagonal band of rainbow seahorse spirals between yellow and green regions, at 2^32 times magnification"></td>
     <td><img src="images/deep.png" height="240" alt="Rainbow seahorse spirals still branching around a tiny dark center, at 2^40 times magnification"></td>
   </tr>
   <tr>
-    <td>40 zoom levels into Seahorse Valley</td>
-    <td>2³² ×: seahorses</td>
+    <td>Straight down to a tiny copy of the whole set</td>
+    <td>2³² × into Seahorse Valley</td>
     <td>2⁴⁰ ×: still seahorses, a trillion times in</td>
   </tr>
 </table>

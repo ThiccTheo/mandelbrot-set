@@ -19,6 +19,8 @@ const WINDOW_HEIGHT: usize = 512;
 const BASE_ITERATION_CAP: usize = 200;
 const ZOOM_LEVELS_PER_DOUBLING: f64 = 10.;
 const ITERATION_CAP_LIMIT: usize = 5000;
+// radius 256: smooth coloring is only accurate once z is well past 2
+const ESCAPE_RADIUS_SQUARED: f64 = 65536.;
 // past ~40 halvings the pixel spacing nears f64's precision and the image breaks into blocks
 const MIN_ZOOM_LEVEL: i32 = -3;
 const MAX_ZOOM_LEVEL: i32 = 40;
@@ -32,7 +34,7 @@ const COLOR_PALETTE: [Color; 6] = [
     Color::BLUE,
     Color::PURPLE,
 ];
-const PALETTE_CYCLE: usize = 64;
+const PALETTE_CYCLE: f64 = 64.;
 
 #[derive(Resource)]
 struct Canvas(Handle<Image>);
@@ -108,14 +110,15 @@ fn mandelbrot_function(z: DVec2, c: DVec2) -> DVec2 {
     DVec2::new(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + c
 }
 
-fn calculate_color(n: usize, iteration_cap: usize) -> Color {
+fn calculate_color(n: usize, z: DVec2, iteration_cap: usize) -> Color {
     // never escaped: inside the set
     if n >= iteration_cap {
         return Color::BLACK;
     }
-    let palette_pos =
-        (n % PALETTE_CYCLE) as f32 / PALETTE_CYCLE as f32 * COLOR_PALETTE.len() as f32;
-    let (idx, fract) = (palette_pos.trunc() as usize, palette_pos.fract());
+    // n plus how far past the escape radius z landed, so colors blend instead of stepping
+    let smooth_n = (n + 2) as f64 - z.length_squared().log2() / ESCAPE_RADIUS_SQUARED.log2();
+    let palette_pos = smooth_n % PALETTE_CYCLE / PALETTE_CYCLE * COLOR_PALETTE.len() as f64;
+    let (idx, fract) = (palette_pos.trunc() as usize, palette_pos.fract() as f32);
     let next = (idx + 1) % COLOR_PALETTE.len();
     Color::rgb(
         f32::lerp(COLOR_PALETTE[idx].r(), COLOR_PALETTE[next].r(), fract),
@@ -151,9 +154,9 @@ fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>)
                 while {
                     n += 1;
                     z = mandelbrot_function(z, c);
-                    z.length_squared() <= 4. && n <= iteration_cap
+                    z.length_squared() <= ESCAPE_RADIUS_SQUARED && n <= iteration_cap
                 } {}
-                calculate_color(n - 1, iteration_cap).as_rgba_u8()
+                calculate_color(n - 1, z, iteration_cap).as_rgba_u8()
             })
             .flatten(),
     );
