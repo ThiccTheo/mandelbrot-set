@@ -109,18 +109,19 @@ fn mandelbrot_function(z: DVec2, c: DVec2) -> DVec2 {
 }
 
 fn calculate_color(n: usize, iteration_cap: usize) -> Color {
-    let palette_pos = (n % PALETTE_CYCLE) as f32 / PALETTE_CYCLE as f32 * COLOR_PALETTE.len() as f32;
+    // never escaped: inside the set
+    if n >= iteration_cap {
+        return Color::BLACK;
+    }
+    let palette_pos =
+        (n % PALETTE_CYCLE) as f32 / PALETTE_CYCLE as f32 * COLOR_PALETTE.len() as f32;
     let (idx, fract) = (palette_pos.trunc() as usize, palette_pos.fract());
     let next = (idx + 1) % COLOR_PALETTE.len();
-    if n >= iteration_cap {
-        Color::BLACK
-    } else {
-        Color::rgb(
-            f32::lerp(COLOR_PALETTE[idx].r(), COLOR_PALETTE[next].r(), fract),
-            f32::lerp(COLOR_PALETTE[idx].g(), COLOR_PALETTE[next].g(), fract),
-            f32::lerp(COLOR_PALETTE[idx].b(), COLOR_PALETTE[next].b(), fract),
-        )
-    }
+    Color::rgb(
+        f32::lerp(COLOR_PALETTE[idx].r(), COLOR_PALETTE[next].r(), fract),
+        f32::lerp(COLOR_PALETTE[idx].g(), COLOR_PALETTE[next].g(), fract),
+        f32::lerp(COLOR_PALETTE[idx].b(), COLOR_PALETTE[next].b(), fract),
+    )
 }
 
 fn render(view: Res<View>, mut imgs: ResMut<Assets<Image>>, canvas: Res<Canvas>) {
