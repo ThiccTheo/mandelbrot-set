@@ -14,8 +14,8 @@ use {
     rayon::prelude::*,
 };
 
-const WINDOW_WIDTH: usize = 512;
-const WINDOW_HEIGHT: usize = 512;
+const WINDOW_WIDTH: usize = 1280;
+const WINDOW_HEIGHT: usize = 720;
 const BASE_ITERATION_CAP: usize = 200;
 const ZOOM_LEVELS_PER_DOUBLING: f64 = 10.;
 const ITERATION_CAP_LIMIT: usize = 5000;
