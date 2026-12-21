@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust 1.76+](https://img.shields.io/badge/rust-1.76%2B-orange.svg)](https://www.rust-lang.org/)
 [![Bevy 0.13](https://img.shields.io/badge/bevy-0.13-232326.svg)](https://bevyengine.org/)
+[![rayon 1.10](https://img.shields.io/badge/rayon-1.10-blue.svg)](https://github.com/rayon-rs/rayon)
 
 **A real-time Mandelbrot set explorer in Rust that zooms to 2⁴⁰× (about 1.1 trillion×), with f64 precision and smooth coloring.**
 
